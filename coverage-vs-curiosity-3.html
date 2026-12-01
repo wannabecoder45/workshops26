@@ -1,0 +1,446 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Coverage vs curiosity</title>
+<link rel="icon" href="data:,">
+<link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&family=Public+Sans:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: friendly newsroom tool, plain words, one step at a time
+   IDEA: a reporter's checklist: key, topics, dates, go, then findings explained
+   PICTURE: numbered step cards, then charts each with "what this shows" notes
+   COLOUR and TYPE: white ground, deep ink, blue accent, four series hues; Source Serif 4 heads, Public Sans body
+   LAYOUT: one calm column for the steps, wider column for results */
+:root{color-scheme:light dark;
+ --bg:light-dark(#f4f6f7,#14181b);--card:light-dark(#ffffff,#1d2226);--ink:light-dark(#121619,#eceff1);
+ --muted:light-dark(#56616b,#9aa5ad);--line:light-dark(#dce1e4,#30373c);--accent:light-dark(#0b5cad,#6aa8ec);
+ --ok:light-dark(#11713a,#5fd08c);--err:light-dark(#b3261e,#f28b82);--soft:light-dark(#eaf2fb,#1b2a3a);
+ --s1:light-dark(#257de0,#338ced);--s2:light-dark(#f47230,#e76624);--s3:light-dark(#00b894,#00a888);--s4:light-dark(#f2a600,#d28e05)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "Public Sans",system-ui,sans-serif;overflow-x:clip}
+.col{max-width:860px;margin:0 auto;padding:0 max(4vw,16px)}.wide{max-width:1140px}
+h1,h2,h3{font-family:"Source Serif 4",Georgia,serif;line-height:1.1;text-wrap:balance;margin:0 0 .35em}
+h1{font-size:clamp(34px,6vw,52px)}h2{font-size:clamp(24px,3.4vw,30px)}h3{font-size:20px}
+p{margin:.3em 0 .9em;max-width:70ch}a{color:var(--accent)}.muted{color:var(--muted)}.small{font-size:14px}
+header{padding:48px 0 20px}
+.how{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin:22px 0 4px;padding:0;list-style:none;counter-reset:h}
+.how li{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px 16px;font-size:15px;counter-increment:h}
+.how li::before{content:counter(h);display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--accent);color:#fff;font-weight:700;font-size:14px;margin-right:8px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:clamp(18px,3vw,28px);margin:18px 0}
+.step{display:flex;gap:12px;align-items:baseline}.num{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:var(--ink);color:var(--bg);font-weight:700}
+label{display:grid;gap:6px;font-weight:600;font-size:15px}
+input,select,button{font:inherit;font-size:16px;min-height:46px;border-radius:8px}
+input,select{border:1px solid var(--line);background:var(--card);color:var(--ink);padding:8px 12px;width:100%}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+button{border:1px solid var(--line);padding:10px 18px;background:var(--card);color:var(--ink);font-weight:600;cursor:pointer}
+button.main{background:var(--accent);border-color:var(--accent);color:#fff;font-size:18px;padding:12px 28px}
+button:disabled{opacity:.55;cursor:not-allowed}
+.line{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.line>input{flex:1 1 260px}
+.grid2{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0}.chip{min-height:38px;padding:6px 14px;border-radius:999px;font-weight:400;font-size:15px}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.topic{display:grid;grid-template-columns:16px minmax(0,1fr) auto;gap:10px;align-items:center;margin:8px 0}
+.sw{width:16px;height:16px;border-radius:4px;display:inline-block}
+.x{min-height:46px;padding:0 14px;color:var(--muted)}
+.note{border-radius:10px;padding:12px 16px;margin:12px 0;font-size:15px;background:var(--soft)}
+.note.ok{background:light-dark(#e7f5ec,#173022);color:var(--ok)}.note.err{background:light-dark(#fbeceb,#3a1e1d);color:var(--err)}
+.note b{color:var(--ink)}
+details{margin:10px 0}summary{cursor:pointer;font-weight:600;min-height:32px;padding:4px 0}
+details .inner{padding:8px 0 4px}
+.bar{height:10px;background:var(--line);border-radius:5px;overflow:hidden;margin:14px 0}.bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .3s}
+#now{font-weight:600;font-size:18px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px}
+.tile{border-top:5px solid;background:var(--card);border-radius:0 0 10px 10px;padding:14px 16px;border-left:1px solid var(--line);border-right:1px solid var(--line);border-bottom:1px solid var(--line)}
+.tile b{display:block;font:700 30px/1.15 "Source Serif 4",serif}
+.explain{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px;margin:4px 0 12px}
+.explain div{font-size:15px;background:var(--soft);border-radius:10px;padding:10px 14px}.explain b{display:block;font-size:14px}
+.fig{position:relative;min-height:340px}.fig>svg{position:absolute;inset:0;width:100%;height:100%}.fig.sm{min-height:220px}
+svg text{font:12px "Public Sans",sans-serif;fill:var(--muted)}svg .lab{fill:var(--ink);font-weight:600}
+.grid{stroke:var(--line)}.cross{stroke:var(--muted);stroke-dasharray:2 3}
+.tip{position:absolute;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:13px;box-shadow:0 4px 14px rgb(0 0 0/.14);white-space:nowrap;z-index:2}
+.tip i,.legend i{display:inline-block;width:14px;height:3px;margin-right:6px;vertical-align:middle}
+.legend{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;margin:4px 0 8px}
+.dash{background:repeating-linear-gradient(90deg,var(--muted) 0 5px,transparent 5px 9px)!important}
+.multi{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:24px 30px}
+.badge{display:inline-block;border-radius:999px;padding:2px 10px;font-size:13px;font-weight:700;background:var(--soft)}
+.hb{display:grid;grid-template-columns:minmax(0,9em) minmax(0,1fr) 3em;gap:8px;align-items:center;font-size:14px;margin:4px 0}
+.hb .t{height:12px;border-radius:0 3px 3px 0}.hb span:last-child{text-align:right}
+ul,ol{padding-left:1.2em;margin:.3em 0}li{margin:.3em 0}
+table{border-collapse:collapse;width:100%;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:6px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}th:first-child,td:first-child{text-align:left}
+.scroll{overflow-x:auto}
+footer{padding:30px 0 60px}
+[hidden]{display:none!important}
+@media(max-width:600px){body{font-size:16px}.topic{grid-template-columns:16px minmax(0,1fr) auto}}
+@media(prefers-reduced-motion:reduce){.bar i{transition:none}}
+</style>
+</head>
+<body>
+<header class="col">
+ <h1>Coverage vs curiosity</h1>
+ <p>Did the Guardian write about a topic at the same time as people wanted to read about it? This tool counts the Guardian's articles on a topic month by month, then compares that with how many people opened the topic's Wikipedia page.</p>
+ <ol class="how"><li>Add your free Guardian key</li><li>Type up to four topics</li><li>Pick a time period and press Start</li></ol>
+ <p class="small muted" style="margin-top:12px">Not ready yet? <button type="button" id="demo" class="chip">See an example with made-up numbers</button></p>
+</header>
+
+<main class="col">
+ <section class="card" aria-labelledby="h1s">
+  <div class="step"><span class="num">1</span><h2 id="h1s">Your Guardian key</h2></div>
+  <p>The Guardian asks everyone who uses its data to sign up for a free key, a password-like code that identifies you.</p>
+  <div class="line"><input id="key" type="password" autocomplete="off" spellcheck="false" placeholder="Paste your key here" aria-label="Guardian API key"><button type="button" id="show">Show</button><button type="button" id="check">Check key</button></div>
+  <div id="keyMsg" class="note" hidden></div>
+  <details><summary>I don't have a key yet</summary><div class="inner">
+   <ol><li>Go to <a href="https://open-platform.theguardian.com/access/" target="_blank" rel="noopener">open-platform.theguardian.com/access</a> and choose <i>Register developer key</i>.</li><li>Fill in the short form. The key arrives by email within a few minutes.</li><li>Copy it, paste it in the box above and press <i>Check key</i>.</li></ol>
+  </div></details>
+  <p class="small muted">Your key is remembered only in this browser on this computer. It is never written into this file, so the file is safe to share or put on GitHub.</p>
+ </section>
+
+ <section class="card" aria-labelledby="h2s">
+  <div class="step"><span class="num">2</span><h2 id="h2s">What do you want to compare?</h2></div>
+  <p>Type one to four topics. Each gets its own colour on the charts. Tap an example to add it.</p>
+  <div class="chips" id="examples"></div>
+  <div id="topics"></div>
+  <details><summary>Tips for good searches</summary><div class="inner small">
+   <p>Put words in quotes to search for an exact phrase: <code>"cost of living"</code> finds that phrase, while <code>cost of living</code> finds articles containing all three words anywhere. You can also use <code>AND</code>, <code>OR</code> and <code>NOT</code> in capitals, for example <code>Senedd OR "Welsh parliament"</code>.</p>
+   <p>Short, specific topics work best. Very common words like <code>election</code> match thousands of articles.</p>
+  </div></details>
+ </section>
+
+ <section class="card" aria-labelledby="h3s">
+  <div class="step"><span class="num">3</span><h2 id="h3s">Time period</h2></div>
+  <div class="chips" id="periods"></div>
+  <div class="grid2"><label>From <input id="from" type="month"></label><label>To <input id="to" type="month"></label></div>
+  <details><summary>More options</summary><div class="inner">
+   <div class="grid2">
+    <label>Only this Guardian section <select id="section"><option value="">All sections</option></select></label>
+    <label>Kind of content <select id="type"><option value="">Everything</option><option value="article">Articles only</option><option value="liveblog">Live blogs only</option></select></label>
+   </div>
+   <p class="small muted" style="margin-top:8px">The section list fills in after you check your key.</p>
+   <p class="small" style="margin-bottom:4px"><b>Wikipedia pages.</b> The tool finds the best-matching Wikipedia page by itself. If it picks the wrong one, type the exact page title here.</p>
+   <div class="grid2" id="wikiBoxes"></div>
+  </div></details>
+ </section>
+
+ <section class="card" aria-labelledby="h4s">
+  <div class="step"><span class="num">4</span><h2 id="h4s">Start</h2></div>
+  <p id="estimate" class="muted"></p>
+  <div class="line"><button type="button" id="go" class="main">Start</button><button type="button" id="stop" hidden>Stop</button></div>
+  <div id="progress" hidden>
+   <div class="bar"><i id="prog"></i></div>
+   <p id="now"></p><p id="sofar" class="small muted"></p>
+  </div>
+  <div id="runMsg" class="note" hidden></div>
+ </section>
+</main>
+
+<div id="out" hidden>
+ <div class="col wide">
+  <section class="card"><h2>What we found</h2><p id="demoNote" class="note" hidden>These numbers are made up, to show what the results look like. Add your key and press Start for real data.</p>
+   <div id="summary"></div><div class="tiles" id="tiles"></div></section>
+
+  <section class="card"><h3>How much the Guardian wrote, month by month</h3>
+   <div class="explain"><div><b>What this shows</b>The number of Guardian pieces that matched each topic in each month.</div><div><b>How to read it</b>Higher means more coverage. Move your pointer over the chart to see exact numbers.</div></div>
+   <div class="legend" id="lg1"></div><div class="fig" id="c1"></div></section>
+
+  <section class="card"><h3>How many people looked it up on Wikipedia</h3>
+   <div class="explain"><div><b>What this shows</b>Monthly views of each topic's English Wikipedia page by people (computer programs that visit pages are left out).</div><div><b>Why Wikipedia</b>When something is in the news and people want to understand it, many of them look it up there, so pageviews are a rough measure of public curiosity.</div></div>
+   <div class="legend" id="lg2"></div><div class="fig" id="c2"></div></section>
+
+  <section class="card"><h3>Did the coverage and the curiosity move together?</h3>
+   <div class="explain"><div><b>What this shows</b>Both lines for one topic on the same scale: each is drawn so its busiest month reaches 100. This lets you compare their shapes even though pageviews are far bigger numbers than article counts.</div><div><b>How to read it</b>If the two lines rise and fall together, the Guardian wrote most when people were most curious. If they peak at different times, one ran ahead of the other.</div></div>
+   <div class="multi" id="multi"></div></section>
+
+  <section class="card"><h3>What happened in the busiest months?</h3>
+   <p class="muted">The most relevant Guardian headlines from the month with the most coverage, and from the month with the most Wikipedia views. When those months differ, the headlines often explain why.</p>
+   <div class="grid2" id="peaks"></div></section>
+
+  <section class="card"><h3>Who covered it</h3>
+   <p class="muted">Which parts of the Guardian and which writers covered each topic, based on its most recent articles in your time period.</p>
+   <div class="grid2" id="who"></div></section>
+
+  <section class="card"><h3>The numbers</h3>
+   <p class="muted">Every monthly figure behind the charts. Download them to use in a spreadsheet or in Datawrapper.</p>
+   <div class="line" style="margin-bottom:10px"><button type="button" id="dl">Download as CSV</button><button type="button" id="cp">Copy</button><span id="cpmsg" class="small muted"></span></div>
+   <details><summary>Show the table</summary><div class="scroll inner"><table id="tbl"></table></div></details></section>
+ </div>
+</div>
+
+<footer class="col small muted">
+ <details><summary>How this tool works, and its limits</summary><div class="inner">
+  <p>The page talks directly to two public services. From the Guardian Open Platform it asks how many pieces matched your topic in each month, and it downloads the most recent matching pieces to see their sections and bylines. From Wikipedia it finds the closest page title and asks for that page's monthly views.</p>
+  <p>The Guardian lets a free key make about one request a second, so the tool waits a little over a second between requests. To use fewer requests it counts recent months from the articles it has already downloaded, and only asks separately about older months. Answers are remembered until you close the page, so repeating a search is instant.</p>
+  <p>Some limits worth knowing: every kind of Guardian content counts as one piece unless you filter (a live blog, a letter or a gallery each count once); Wikipedia views cover the English Wikipedia only and one page per topic; pageview figures start in July 2015; and two lines moving together is a pattern worth checking, not proof that one caused the other.</p>
+ </div></details>
+</footer>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const MON=['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+const MONL=['January','February','March','April','May','June','July','August','September','October','November','December'];
+const COL=['var(--s1)','var(--s2)','var(--s3)','var(--s4)'];
+const EXAMPLES=['ChatGPT','"cost of living"','Senedd','heatwave','Taylor Swift','"junior doctors"'];
+const GAP=1100, SAMPLE=400;
+const fmt=v=>v>=1e6?(v/1e6).toFixed(v>=1e7?0:1)+'m':v>=1e4?Math.round(v/1e3)+'k':v>=1e3?(v/1e3).toFixed(1)+'k':String(Math.round(v));
+const full=v=>Math.round(v).toLocaleString('en-GB');
+const store={get(k){try{return localStorage.getItem(k)}catch{return null}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
+const note=(el,kind,html)=>{el.className='note'+(kind?' '+kind:'');el.innerHTML=html;el.hidden=false};
+
+/* ---------- Step 1: key ---------- */
+$('#key').value=/^test$/i.test(store.get('cvc-key')||'')?'':(store.get('cvc-key')||'');
+$('#show').onclick=()=>{const k=$('#key');k.type=k.type==='password'?'text':'password';$('#show').textContent=k.type==='password'?'Show':'Hide'};
+const key=()=>$('#key').value.trim();
+$('#key').addEventListener('change',()=>store.set('cvc-key',key()));
+
+/* ---------- Step 2: topics ---------- */
+let saved=[];try{saved=JSON.parse(store.get('cvc-topics')||'null')}catch{}
+const topics=saved&&saved.length?saved:[['ChatGPT',''],['"cost of living"','Cost-of-living crisis'],['','']];
+function drawTopics(){
+ $('#topics').innerHTML=topics.map((t,i)=>`<div class="topic"><span class="sw" style="background:${COL[i]}"></span><input data-i="${i}" class="tq" value="${esc(t[0])}" placeholder="Topic ${i+1}" aria-label="Topic ${i+1}">${topics.length>1?`<button type="button" class="x" data-del="${i}" aria-label="Remove topic ${i+1}">Remove</button>`:'<span></span>'}</div>`).join('')
+  +(topics.length<4?'<button type="button" id="add">+ Add another topic</button>':'');
+ $('#wikiBoxes').innerHTML=topics.map((t,i)=>`<label><span><span class="sw" style="background:${COL[i]}"></span> Wikipedia page for ${esc(t[0]||'topic '+(i+1))}</span><input data-i="${i}" class="tw" value="${esc(t[1])}" placeholder="Leave empty to find it automatically"></label>`).join('');
+ $('#examples').innerHTML=EXAMPLES.map(e=>`<button type="button" class="chip" data-ex="${esc(e)}">${esc(e)}</button>`).join('');
+ estimate();save()}
+function save(){store.set('cvc-topics',JSON.stringify(topics))}
+document.addEventListener('input',e=>{const i=e.target.dataset.i;if(i==null)return;
+ if(e.target.classList.contains('tq')){topics[i][0]=e.target.value}else if(e.target.classList.contains('tw')){topics[i][1]=e.target.value}save();estimate()});
+document.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;
+ if(b.dataset.del!=null){topics.splice(+b.dataset.del,1);drawTopics()}
+ else if(b.id==='add'){topics.push(['','']);drawTopics();document.querySelectorAll('.tq')[topics.length-1].focus()}
+ else if(b.dataset.ex){const empty=topics.findIndex(t=>!t[0].trim());if(empty>=0)topics[empty]=[b.dataset.ex,''];else if(topics.length<4)topics.push([b.dataset.ex,'']);else topics[3]=[b.dataset.ex,''];drawTopics()}
+ else if(b.dataset.p){setPeriod(+b.dataset.p)}});
+
+/* ---------- Step 3: period ---------- */
+const ym=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}`;
+function setPeriod(n){const now=new Date(),end=new Date(now.getFullYear(),now.getMonth()-1,1),start=new Date(end.getFullYear(),end.getMonth()-n+1,1);
+ $('#from').value=ym(start);$('#to').value=ym(end);markPeriod();estimate()}
+function markPeriod(){document.querySelectorAll('#periods .chip').forEach(c=>{const n=+c.dataset.p,now=new Date(),end=new Date(now.getFullYear(),now.getMonth()-1,1),start=new Date(end.getFullYear(),end.getMonth()-n+1,1);c.setAttribute('aria-pressed',$('#from').value===ym(start)&&$('#to').value===ym(end))})}
+$('#periods').innerHTML=[[12,'Last 12 months'],[24,'Last 2 years'],[60,'Last 5 years']].map(([n,l])=>`<button type="button" class="chip" data-p="${n}">${l}</button>`).join('');
+if(store.get('cvc-from')){$('#from').value=store.get('cvc-from');$('#to').value=store.get('cvc-to');markPeriod()}else setPeriod(24);
+['from','to'].forEach(id=>$('#'+id).addEventListener('change',()=>{store.set('cvc-'+id,$('#'+id).value);markPeriod();estimate()}));
+
+function months(a,b){const[ya,ma]=a.split('-').map(Number),[yb,mb]=b.split('-').map(Number),o=[];let y=ya,m=ma;
+ while(y<yb||(y===yb&&m<=mb)){o.push({y,m,key:`${y}-${pad(m)}`,label:`${MON[m-1]} ${String(y).slice(2)}`,long:`${MONL[m-1]} ${y}`,last:new Date(y,m,0).getDate()});if(++m>12){m=1;y++}}return o}
+function estimate(){const n=topics.filter(t=>t[0].trim()).length,ms=($('#from').value&&$('#to').value)?months($('#from').value,$('#to').value).length:0;
+ if(!n||!ms){$('#estimate').textContent='Add at least one topic and a time period.';return}
+ const most=Math.ceil(n*(ms+5)*GAP/60000),least=Math.max(1,Math.ceil(n*5*GAP/60000));
+ $('#estimate').textContent=`${n} topic${n>1?'s':''} over ${ms} months. This takes about ${least===most?least:`${least} to ${most}`} minute${most>1?'s':''}: the Guardian only allows about one request a second, so the tool goes at that pace.`}
+
+/* ---------- Talking to the Guardian and Wikipedia ---------- */
+const cache=new Map();let lastCall=0,requests=0,stopped=false;
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+class Friendly extends Error{}
+
+/* Second route: load the reply as a script (JSONP). Browsers apply different rules to scripts,
+   so this can work where a normal request is blocked. */
+let useScript=false;
+function scriptGet(url){return new Promise((res,rej)=>{
+ const cb='cvc'+Math.random().toString(36).slice(2),el=document.createElement('script'),u=new URL(url);
+ const done=()=>{clearTimeout(t);delete window[cb];el.remove()};const t=setTimeout(()=>{done();rej(new Error('timeout'))},10000);
+ window[cb]=d=>{done();res(d)};u.searchParams.set('callback',cb);el.src=u.toString();el.onerror=()=>{done();rej(new Error('blocked'))};document.head.append(el)})}
+/* Work out why the Guardian could not be reached, and say what to do */
+async function diagnose(){
+ const k=key();
+ if(/^test$/i.test(k))return 'You are using the word "test", the Guardian\'s old demo key, which no longer works reliably. Get your own free key (open <i>I don\'t have a key yet</i> below), paste it in and press <i>Check key</i>.';
+ if(k.length<30)return `That key looks too short (${k.length} characters). Guardian keys are usually 36 characters, like <code>1a2b3c4d-1234-abcd-9876-0123456789ab</code>. Copy it again from the Guardian's email, with nothing missing.`;
+ let wikiOK=false;try{const r=await fetch('https://en.wikipedia.org/w/api.php?action=query&meta=siteinfo&format=json&origin=*');wikiOK=r.ok}catch{}
+ const safari=/^((?!chrome|android|crios|fxios).)*safari/i.test(navigator.userAgent);
+ if(!wikiOK)return (location.protocol==='file:'&&safari?'<b>Safari is blocking this page from going online</b>, because it was opened from a file on your computer. Open the same file in <b>Google Chrome</b> instead (right-click the file, then Open With, then Google Chrome).':'This page cannot reach the internet at all. Check your connection, or open the file in <b>Google Chrome</b>.')+' If you prefer, the Colab notebook does exactly the same job and is not affected by browser rules.';
+ return 'The page can reach Wikipedia but the Guardian is not answering it. Most likely the key was not accepted: check you copied all of it, then press <i>Check key</i>. If the key is definitely right, wait a minute (the Guardian may have asked us to slow down) and try again in <b>Google Chrome</b>. The Colab notebook is a reliable fallback, because browser rules do not apply to it.'}
+async function guardian(path,params,tries=0){
+ if(stopped)throw new Friendly('Stopped. Press Start to run again; anything already fetched is remembered.');
+ if(!key())throw new Friendly('Add your Guardian key in step 1 first.');
+ const p=Object.fromEntries(Object.entries(params).filter(([,v])=>v!==''&&v!=null));
+ const ck=path+'?'+new URLSearchParams(Object.entries(p).sort()).toString();
+ if(cache.has(ck))return cache.get(ck);
+ const wait=GAP-(Date.now()-lastCall);if(wait>0)await sleep(wait);
+ lastCall=Date.now();requests++;$('#sofar').textContent=`Requests to the Guardian so far: ${requests}`;
+ const u=new URL('https://content.guardianapis.com/'+path);
+ for(const[k,v]of Object.entries(p))u.searchParams.set(k,v);u.searchParams.set('api-key',key());
+ if(useScript){let j;try{j=await scriptGet(u)}catch{throw new Friendly(await diagnose())}
+  if(j?.response?.status!=='ok')throw new Friendly('The Guardian replied with a problem: '+esc(j?.response?.message||j?.message||'unknown'));
+  cache.set(ck,j.response);return j.response}
+ let r;
+ try{r=await fetch(u)}
+ catch{ // the browser hid the reply. Try the second route, which browsers do not block in the same way
+  try{const j=await scriptGet(u);if(j?.response){useScript=true;if(j.response.status!=='ok')throw new Friendly('The Guardian replied with a problem: '+esc(j.response.message||'unknown'));cache.set(ck,j.response);return j.response}}
+  catch(e){if(e instanceof Friendly)throw e}
+  if(tries<1){await sleep(4000);return guardian(path,params,tries+1)}
+  throw new Friendly(await diagnose())}
+ if(r.status===429){if(tries<4){await sleep(5000*(tries+1));return guardian(path,params,tries+1)}throw new Friendly('The Guardian is asking us to slow down. Wait a minute or two and press Start again.')}
+ if(r.status===401||r.status===403)throw new Friendly('The Guardian did not accept this key. Check you copied all of it, with no spaces, then press <i>Check key</i>.');
+ let j={};try{j=await r.json()}catch{}
+ if(!r.ok||j.response?.status!=='ok')throw new Friendly('The Guardian replied with a problem: '+esc(j.response?.message||j.message||'error '+r.status));
+ cache.set(ck,j.response);return j.response}
+async function wikiTitle(q,given){
+ let title=given;
+ if(!title){const clean=q.replace(/["()]/g,' ').replace(/\b(AND|OR|NOT)\b/g,' ').replace(/\s+/g,' ').trim();
+  const r=await fetch(`https://en.wikipedia.org/w/api.php?action=opensearch&search=${encodeURIComponent(clean)}&limit=1&namespace=0&format=json&origin=*`);
+  title=(await r.json())[1]?.[0];if(!title)return null}
+ const r=await fetch(`https://en.wikipedia.org/w/api.php?action=query&titles=${encodeURIComponent(title)}&redirects=1&format=json&formatversion=2&origin=*`);
+ const pg=(await r.json()).query?.pages?.[0];return !pg||pg.missing?null:pg.title}
+async function wikiViews(title,ms){
+ const a=ms[0],b=ms.at(-1);
+ const r=await fetch(`https://wikimedia.org/api/rest_v1/metrics/pageviews/per-article/en.wikipedia/all-access/user/${encodeURIComponent(title.replace(/ /g,'_'))}/monthly/${a.y}${pad(a.m)}0100/${b.y}${pad(b.m)}${pad(b.last)}00`);
+ if(r.status===404)return null;if(!r.ok)throw new Error('pageviews '+r.status);
+ const map={};for(const it of (await r.json()).items||[])map[it.timestamp.slice(0,6)]=it.views;
+ return ms.map(m=>map[`${m.y}${pad(m.m)}`]??0)}
+
+/* check key */
+async function loadSections(){const r=await guardian('sections',{});const sel=$('#section'),cur=store.get('cvc-section')||'';
+ sel.innerHTML='<option value="">All sections</option>'+r.results.sort((a,b)=>a.webTitle.localeCompare(b.webTitle)).map(s=>`<option value="${esc(s.id)}">${esc(s.webTitle)}</option>`).join('');sel.value=cur}
+$('#check').onclick=async()=>{store.set('cvc-key',key());stopped=false;const m=$('#keyMsg');
+ if(!key()){note(m,'err','Paste your key into the box first.');return}
+ if(/^test$/i.test(key())||key().length<30){note(m,'err',await diagnose());return}
+ note(m,'','Checking with the Guardian…');$('#check').disabled=true;
+ try{cache.clear();await loadSections();note(m,'ok','<b>Your key works.</b> You can move on to step 2.')}
+ catch(e){note(m,'err',e instanceof Friendly?e.message:'Something went wrong: '+esc(e.message))}
+ finally{$('#check').disabled=false}};
+$('#section').addEventListener('change',()=>store.set('cvc-section',$('#section').value));
+
+/* ---------- Running the queries for one topic ---------- */
+const say=t=>{$('#now').textContent=t};
+let pageSize=200;
+async function runTopic(t,ms,filt,step){
+ const range={'from-date':`${ms[0].key}-01`,'to-date':`${ms.at(-1).key}-${pad(ms.at(-1).last)}`};
+ // 1. newest matching pieces: give sections and bylines, and counts for the recent months they cover
+ let pieces=[],total=0,pages=1,page=1;
+ while(pieces.length<SAMPLE&&page<=pages){
+  say(`${step}Reading the newest Guardian pieces about ${t.q} (page ${page})`);
+  let r;try{r=await guardian('search',{q:t.q,...range,...filt,'page-size':pageSize,page,'order-by':'newest','show-fields':'byline,wordcount'})}
+  catch(e){if(pageSize>50&&/page.?size/i.test(e.message)){pageSize=50;continue}throw e}
+  pieces=pieces.concat(r.results);total=r.total;pages=r.pages;page++}
+ const byMonth={};for(const a of pieces){const k=(a.webPublicationDate||'').slice(0,7);byMonth[k]=(byMonth[k]||0)+1}
+ const complete=pieces.length>=total,oldest=pieces.length?pieces.at(-1).webPublicationDate.slice(0,7):'9999-99';
+ // 2. older months: ask for just the number of matches
+ const counts=[];
+ for(const m of ms){
+  if(complete||m.key>oldest){counts.push(byMonth[m.key]||0);continue}
+  say(`${step}Counting Guardian pieces about ${t.q} in ${m.long}`);
+  counts.push((await guardian('search',{q:t.q,'from-date':`${m.key}-01`,'to-date':`${m.key}-${pad(m.last)}`,'page-size':1,...filt})).total)}
+ // 3. Wikipedia
+ let title=null,views=null;
+ try{say(`${step}Finding ${t.q} on Wikipedia`);title=await wikiTitle(t.q,t.wiki);if(title)views=await wikiViews(title,ms)}catch{views=null}
+ if(views&&!views.some(v=>v>0))views=null;
+ // 4. headlines from the peak months (decided by the results above)
+ const peaks=[];const pc=counts.indexOf(Math.max(...counts));
+ const want=[['Most coverage',pc]];if(views){const pv=views.indexOf(Math.max(...views));if(pv!==pc)want.push(['Most Wikipedia views',pv])}
+ for(const[label,i]of want){const m=ms[i];say(`${step}Getting the top headlines about ${t.q} from ${m.long}`);
+  const r=await guardian('search',{q:t.q,'from-date':`${m.key}-01`,'to-date':`${m.key}-${pad(m.last)}`,'page-size':4,'order-by':'relevance',...filt});
+  peaks.push({label,month:m.long,items:r.results})}
+ return{...t,counts,sample:pieces,title,views,peaks}}
+
+/* ---------- Analysis helpers ---------- */
+function pearson(a,b){const n=a.length;if(n<3)return null;const ma=a.reduce((s,v)=>s+v,0)/n,mb=b.reduce((s,v)=>s+v,0)/n;
+ let sab=0,saa=0,sbb=0;for(let i=0;i<n;i++){const x=a[i]-ma,y=b[i]-mb;sab+=x*y;saa+=x*x;sbb+=y*y}return saa&&sbb?sab/Math.sqrt(saa*sbb):null}
+function bestLag(a,b){let best={k:0,r:pearson(a,b)};for(const k of[-3,-2,-1,1,2,3]){const x=[],y=[];
+ for(let i=0;i<a.length;i++){const j=i+k;if(j>=0&&j<b.length){x.push(a[i]);y.push(b[j])}}const r=x.length>=6?pearson(x,y):null;if(r!=null&&(best.r==null||r>best.r+0.05))best={k,r}}return best}
+const strength=r=>r==null?['Not enough data','—']:r>=.7?['Strong link','moved closely together']:r>=.4?['Some link','moved together to some extent']:r>=.2?['Weak link','were only loosely connected']:['No clear link','did not move together'];
+const tally=arr=>{const m=new Map();for(const x of arr)if(x)m.set(x,(m.get(x)||0)+1);return[...m].sort((a,b)=>b[1]-a[1])};
+const idx=v=>{const mx=Math.max(...v);return v.map(x=>mx?x/mx*100:0)};
+
+/* ---------- Charts ---------- */
+function nice(v){const p=10**Math.floor(Math.log10(v)),f=v/p,s=f<=1?1:f<=2?2:f<=5?5:10;return{max:s*p,ticks:s===2?4:5}}
+function lineChart(fig,labels,series,yf=fmt){
+ fig.innerHTML='<svg role="img"></svg><div class="tip" hidden></div>';
+ const s=fig.querySelector('svg'),tip=fig.querySelector('.tip');
+ const draw=()=>{const W=s.clientWidth,H=s.clientHeight;if(!W)return;
+  const narrow=W<560||fig.classList.contains('sm'),m={l:46,r:narrow?14:122,t:12,b:28},n=labels.length;
+  const{max,ticks}=nice(Math.max(1,...series.flatMap(x=>x.values)));
+  const pw=W-m.l-m.r,x=i=>m.l+(n<2?pw/2:i*pw/(n-1)),y=v=>H-m.b-v/max*(H-m.t-m.b);
+  let g='';for(let k=0;k<=ticks;k++){const v=max*k/ticks;g+=`<line class="grid" x1="${m.l}" x2="${W-m.r}" y1="${y(v)}" y2="${y(v)}"/><text x="${m.l-8}" y="${y(v)+4}" text-anchor="end">${esc(yf(v))}</text>`}
+  const step=Math.ceil(n/(W<560?3:7));labels.forEach((l,i)=>{if(i%step===0)g+=`<text x="${x(i)}" y="${H-8}" text-anchor="${i===0?'start':'middle'}">${esc(l)}</text>`});
+  for(const se of series)g+=`<polyline points="${se.values.map((v,i)=>`${x(i)},${y(v)}`).join(' ')}" fill="none" stroke="${se.color}" stroke-width="2.2" stroke-linejoin="round"${se.dash?' stroke-dasharray="5 4"':''}/>`;
+  if(!narrow){const ends=series.map(se=>({se,yy:y(se.values.at(-1))})).sort((a,b)=>a.yy-b.yy);for(let i=1;i<ends.length;i++)ends[i].yy=Math.max(ends[i].yy,ends[i-1].yy+16);
+   for(const e of ends){const nm=e.se.name.length>14?e.se.name.slice(0,13)+'…':e.se.name;g+=`<line x1="${W-m.r+6}" x2="${W-m.r+16}" y1="${e.yy}" y2="${e.yy}" stroke="${e.se.color}" stroke-width="3"/><text class="lab" x="${W-m.r+20}" y="${e.yy+4}">${esc(nm)}</text>`}}
+  g+=`<line class="cross" y1="${m.t}" y2="${H-m.b}" visibility="hidden"/><g class="dots"></g><rect class="hit" x="${m.l}" y="${m.t}" width="${pw}" height="${H-m.t-m.b}" fill="transparent"/>`;
+  s.innerHTML=g;const cross=s.querySelector('.cross'),dots=s.querySelector('.dots'),hit=s.querySelector('.hit');
+  hit.onpointermove=e=>{const r=s.getBoundingClientRect(),i=Math.max(0,Math.min(n-1,Math.round((e.clientX-r.left-m.l)/(n<2?1:pw/(n-1)))));
+   cross.setAttribute('x1',x(i));cross.setAttribute('x2',x(i));cross.setAttribute('visibility','visible');
+   dots.innerHTML=series.map(se=>`<circle cx="${x(i)}" cy="${y(se.values[i])}" r="4.5" fill="${se.color}" stroke="var(--card)" stroke-width="2"/>`).join('');
+   tip.innerHTML=`<b>${esc(labels[i])}</b>`+series.map(se=>`<div><i style="background:${se.color}"></i>${esc(se.name)}: ${esc(se.tipf?se.tipf(i):full(se.values[i]))}</div>`).join('');
+   tip.hidden=false;const tw=tip.offsetWidth;tip.style.left=(x(i)+14+tw>W?x(i)-14-tw:x(i)+14)+'px';tip.style.top=m.t+'px'};
+  hit.onpointerleave=()=>{tip.hidden=true;dots.innerHTML='';cross.setAttribute('visibility','hidden')}};
+ new ResizeObserver(draw).observe(s)}
+const legend=(el,series)=>el.innerHTML=series.map(se=>`<span><i style="background:${se.color}"${se.dash?' class="dash"':''}></i>${esc(se.name)}</span>`).join('');
+
+/* ---------- Results ---------- */
+let lastCSV='';
+function render(res,ms,demo){
+ $('#out').hidden=false;$('#demoNote').hidden=!demo;const labels=ms.map(m=>m.label);
+ for(const t of res){t.total=t.counts.reduce((a,b)=>a+b,0);t.peak=t.counts.indexOf(Math.max(...t.counts));
+  t.vtotal=t.views?t.views.reduce((a,b)=>a+b,0):0;if(t.views){t.r=pearson(t.counts,t.views);t.lag=bestLag(t.counts,t.views);t.vpeak=t.views.indexOf(Math.max(...t.views))}}
+ $('#summary').innerHTML=res.map(t=>{let s=`<p><span class="sw" style="background:${t.color}"></span> <b>${esc(t.q)}</b>: the Guardian published ${full(t.total)} pieces in this period, the most in ${esc(ms[t.peak].long)} (${full(t.counts[t.peak])}).`;
+  if(t.views){const[lab,words]=strength(t.r);s+=` Its coverage and Wikipedia interest ${words} <span class="badge">${lab}</span>, and Wikipedia interest peaked in ${esc(ms[t.vpeak].long)}.`;
+   if(t.lag.k>0&&t.lag.r>=.4)s+=` The pattern fits best if interest is measured ${t.lag.k} month${t.lag.k>1?'s':''} later, which suggests the coverage tended to come first and readers followed.`;
+   else if(t.lag.k<0&&t.lag.r>=.4)s+=` The pattern fits best if coverage is measured ${-t.lag.k} month${t.lag.k<-1?'s':''} later, which suggests readers were curious first and the Guardian caught up.`}
+  else s+=t.title?` Wikipedia had no view figures for the page "${esc(t.title)}", so there is nothing to compare.`:' No matching Wikipedia page was found, so there is nothing to compare. You can type the page title under <i>More options</i> in step 3.';
+  return s+'</p>'}).join('');
+ $('#tiles').innerHTML=res.map(t=>`<div class="tile" style="border-color:${t.color}"><span class="small muted">${esc(t.q)}</span><b>${full(t.total)}</b><span class="small">Guardian pieces${t.views?`<br>${fmt(t.vtotal)} views of the Wikipedia page <a href="https://en.wikipedia.org/wiki/${encodeURIComponent(t.title.replace(/ /g,'_'))}" target="_blank" rel="noopener">${esc(t.title)}</a>`:''}</span></div>`).join('');
+ const s1=res.map(t=>({name:t.q,color:t.color,values:t.counts}));legend($('#lg1'),s1);lineChart($('#c1'),labels,s1);
+ const wv=res.filter(t=>t.views);const s2=wv.map(t=>({name:t.q,color:t.color,values:t.views,tipf:i=>`${full(t.views[i])} views of ${t.title}`}));legend($('#lg2'),s2);
+ if(s2.length)lineChart($('#c2'),labels,s2);else $('#c2').innerHTML='<p class="muted">No Wikipedia figures were found for these topics.</p>';
+ $('#multi').innerHTML=wv.map((t,i)=>{const a=idx(t.counts),b=idx(t.views),d=a.map((v,j)=>v-b[j]),hi=d.indexOf(Math.max(...d)),lo=d.indexOf(Math.min(...d));const[lab]=strength(t.r);
+  return`<div><h3 style="font-size:18px">${esc(t.q)} <span class="badge">${lab}</span></h3>
+  <div class="legend"><span><i style="background:${t.color}"></i>Guardian pieces</span><span><i class="dash"></i>Wikipedia views</span></div><div class="fig sm" id="m${i}"></div>
+  <p class="small">The Guardian was furthest ahead of public interest in ${esc(ms[hi].long)}, and furthest behind it in ${esc(ms[lo].long)}.</p>
+  <p class="small muted">Correlation score: ${t.r==null?'n/a':t.r.toFixed(2)}. This runs from -1 to 1: near 1 means the lines rise and fall together, near 0 means no connection.</p></div>`}).join('')||'<p class="muted">This needs Wikipedia figures, and none were found.</p>';
+ wv.forEach((t,i)=>lineChart($('#m'+i),labels,[{name:'Guardian pieces',color:t.color,values:idx(t.counts),tipf:j=>full(t.counts[j])+' pieces'},{name:'Wikipedia views',color:'var(--muted)',dash:true,values:idx(t.views),tipf:j=>full(t.views[j])+' views'}],v=>String(Math.round(v))));
+ $('#peaks').innerHTML=res.map(t=>`<div><h3 style="font-size:18px"><span class="sw" style="background:${t.color}"></span> ${esc(t.q)}</h3>${t.peaks.map(p=>`<p class="small" style="margin-bottom:2px"><b>${esc(p.label)}: ${esc(p.month)}</b></p><ul class="small">${p.items.map(a=>`<li><a href="${esc(a.webUrl)}" target="_blank" rel="noopener">${esc(a.webTitle)}</a> <span class="muted">(${esc(a.sectionName)})</span></li>`).join('')||'<li>No pieces found.</li>'}</ul>`).join('')}</div>`).join('');
+ $('#who').innerHTML=res.map(t=>{const n=t.sample.length||1,sec=tally(t.sample.map(a=>a.sectionName)).slice(0,6),by=tally(t.sample.map(a=>a.fields?.byline)).slice(0,5),wc=t.sample.map(a=>+a.fields?.wordcount||0).filter(Boolean).sort((a,b)=>a-b);
+  return`<div><h3 style="font-size:18px"><span class="sw" style="background:${t.color}"></span> ${esc(t.q)}</h3><p class="small muted">Based on the ${t.sample.length} most recent pieces${wc.length?`. Typical length: ${full(wc[wc.length>>1])} words`:''}.</p>
+  <p class="small" style="margin:0"><b>Sections</b></p>${sec.map(([k,v])=>`<div class="hb"><span>${esc(k)}</span><span class="t" style="width:${v/n*100}%;background:${t.color}"></span><span>${Math.round(v/n*100)}%</span></div>`).join('')||'<p class="small">None</p>'}
+  <p class="small" style="margin:10px 0 0"><b>Writers with the most pieces</b></p><ol class="small">${by.map(([k,v])=>`<li>${esc(k)} (${v})</li>`).join('')||'<li>No bylines listed</li>'}</ol></div>`}).join('');
+ const head=['Month',...res.flatMap(t=>[`${t.q}: Guardian pieces`,`${t.q}: Wikipedia views`])],rows=ms.map((m,i)=>[m.key,...res.flatMap(t=>[t.counts[i],t.views?t.views[i]:''])]);
+ $('#tbl').innerHTML=`<thead><tr>${head.map(h=>`<th>${esc(h)}</th>`).join('')}</tr></thead><tbody>${rows.map(r=>`<tr>${r.map((c,j)=>`<td>${j?(c===''?'':full(c)):esc(c)}</td>`).join('')}</tr>`).join('')}</tbody>`;
+ const q=v=>/[",\n]/.test(String(v))?`"${String(v).replace(/"/g,'""')}"`:v;lastCSV=[head,...rows].map(r=>r.map(q).join(',')).join('\n');
+ $('#out').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion:reduce)').matches?'auto':'smooth'})}
+
+/* ---------- Start / Stop ---------- */
+function readInputs(){
+ const ts=topics.map((t,i)=>({q:t[0].trim(),wiki:t[1].trim(),color:COL[i]})).filter(t=>t.q);
+ if(!ts.length)throw new Friendly('Type at least one topic in step 2.');
+ if(!$('#from').value||!$('#to').value)throw new Friendly('Choose a time period in step 3.');
+ if($('#from').value>$('#to').value)throw new Friendly('In step 3, the "From" month is after the "To" month.');
+ const ms=months($('#from').value,$('#to').value);
+ if(ms.length<3)throw new Friendly('Choose a period of at least three months, so there is a pattern to see.');
+ if(ms.length>72)throw new Friendly('Choose six years or less, so it does not use up your daily Guardian allowance.');
+ return{ts,ms}}
+$('#go').onclick=async()=>{
+ const msg=$('#runMsg');msg.hidden=true;let ts,ms;
+ try{({ts,ms}=readInputs())}catch(e){note(msg,'err',e.message);return}
+ if(!key()){note(msg,'err','Add your Guardian key in step 1 first, then press <i>Check key</i>.');$('#key').focus();return}
+ stopped=false;requests=0;$('#go').disabled=true;$('#stop').hidden=false;$('#progress').hidden=false;$('#prog').style.width='2%';
+ const filt={section:$('#section').value,type:$('#type').value},res=[],t0=Date.now();
+ try{for(const[i,t]of ts.entries()){res.push(await runTopic(t,ms,filt,ts.length>1?`Topic ${i+1} of ${ts.length}. `:''));$('#prog').style.width=((i+1)/ts.length*100)+'%'}
+  say('Finished.');note(msg,'ok',`<b>Done</b> in ${Math.max(1,Math.round((Date.now()-t0)/1000))} seconds. Your results are below.`);render(res,ms,false)}
+ catch(e){say('');note(msg,'err',e instanceof Friendly?e.message:'Something unexpected went wrong: '+esc(e.message))}
+ finally{$('#go').disabled=false;$('#stop').hidden=true}};
+$('#stop').onclick=()=>{stopped=true;say('Stopping after the current request…')};
+
+/* ---------- Example with made-up data ---------- */
+$('#demo').onclick=()=>{
+ const ms=months($('#from').value,$('#to').value),ts=[['ChatGPT','#257de0'],['"cost of living"',''],['Senedd','']].map((t,i)=>({q:t[0],color:COL[i]}));
+ let seed=11;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+ const secs=['UK news','Politics','Technology','Business','Opinion','Money','Wales'],names=['Alex Morgan','Ruth Mason','Dan Evans','Priya Shah','Tom Lloyd'];
+ const res=ts.map(t=>{const base=15+rnd()*50,spike=Math.floor(rnd()*ms.length);
+  const counts=ms.map((_,i)=>Math.round(base*(0.7+rnd()*0.5)+(Math.abs(i-spike)<2?base*2*rnd():0)));
+  const views=counts.map((c,i)=>Math.round(c*1100*(0.7+rnd()*0.6)+(i===spike+1?60000:0)));
+  const sample=Array.from({length:120},(_,j)=>({webTitle:'',sectionName:secs[Math.floor(rnd()**1.6*secs.length)],fields:{byline:names[Math.floor(rnd()*names.length)],wordcount:String(400+Math.floor(rnd()*1100))}}));
+  const pv=views.indexOf(Math.max(...views)),pc=counts.indexOf(Math.max(...counts));
+  const peaks=[['Most coverage',pc],...(pv!==pc?[['Most Wikipedia views',pv]]:[])].map(([label,i])=>({label,month:ms[i].long,items:[1,2,3].map(n=>({webTitle:`Example headline ${n} about ${t.q.replace(/"/g,'')}`,webUrl:'https://www.theguardian.com/',sectionName:secs[n]}))}));
+  return{...t,counts,views,sample,title:t.q.replace(/"/g,''),peaks}});
+ render(res,ms,true)};
+
+$('#dl').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([lastCSV],{type:'text/csv'}));a.download='coverage-vs-curiosity.csv';document.body.append(a);a.click();a.remove()};
+$('#cp').onclick=async()=>{try{await navigator.clipboard.writeText(lastCSV);$('#cpmsg').textContent='Copied. Paste it into a spreadsheet.'}catch{$('#cpmsg').textContent='Your browser blocked copying. Use Download instead.'}};
+
+drawTopics();
+if(key()&&location.protocol.startsWith('http'))loadSections().catch(()=>{});
+}
+</script>
+</body>
+</html>
